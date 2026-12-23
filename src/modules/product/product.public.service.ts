@@ -13,6 +13,16 @@ type StoredPublicProduct = ProductDocument & {
   _id: ObjectId;
 };
 
+export class PublicProductServiceError extends Error {
+  constructor(
+    public readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'PublicProductServiceError';
+  }
+}
+
 // Escape special regex characters to keep search input safe.
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -33,6 +43,51 @@ function serializePublicProduct(product: StoredPublicProduct) {
     thumbnailUrl: product.thumbnailUrl,
 
     previewImages: product.previewImages,
+
+    regularPrice: product.regularPrice,
+
+    discountPrice: product.discountPrice ?? null,
+
+    tags: product.tags,
+
+    seller: {
+      name: product.sellerName,
+    },
+
+    totalSales: product.totalSales,
+
+    averageRating: product.averageRating,
+
+    reviewCount: product.reviewCount,
+
+    createdAt: product.createdAt,
+
+    updatedAt: product.updatedAt,
+  };
+}
+
+// Serialize complete public details without exposing private file information.
+function serializePublicProductDetails(
+  product: StoredPublicProduct,
+) {
+  return {
+    id: product._id.toString(),
+
+    name: product.name,
+
+    category: product.category,
+
+    shortDescription: product.shortDescription,
+
+    description: product.description,
+
+    thumbnailUrl: product.thumbnailUrl,
+
+    previewImages: product.previewImages,
+
+    fileType: product.fileType,
+
+    fileSize: product.fileSize,
 
     regularPrice: product.regularPrice,
 
@@ -175,4 +230,36 @@ export async function listPublicProducts(
       sort: input.sort,
     },
   };
+}
+
+// Retrieve complete details of one publicly approved product.
+export async function getPublicProduct(productId: string) {
+  if (!/^[a-f\d]{24}$/i.test(productId)) {
+    throw new PublicProductServiceError(
+      400,
+      'Invalid product identifier.',
+    );
+  }
+
+  const products =
+    database.collection<ProductDocument>('products');
+
+  // IMPORTANT:
+  // Status is enforced by the server.
+  // Pending, rejected and archived products are never public.
+  const product = await products.findOne({
+    _id: new ObjectId(productId),
+    status: 'approved',
+  });
+
+  if (!product) {
+    throw new PublicProductServiceError(
+      404,
+      'Product was not found.',
+    );
+  }
+
+  return serializePublicProductDetails(
+    product as StoredPublicProduct,
+  );
 }

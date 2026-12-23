@@ -13,24 +13,31 @@ import {
 } from './product.seller.controller.js';
 
 import {
+  getPublicProductController,
   listPublicProductsController,
 } from './product.public.controller.js';
 
 const router = Router();
 
-// Public marketplace product listing.
 // GET /api/products
-// Returns approved products only. Authentication is not required.
+// Public marketplace listing.
+// Only approved products are returned.
 router.get('/', listPublicProductsController);
 
 // GET /api/products/mine
 // A Seller can only retrieve products owned by their own account.
+// Keep this route BEFORE /:productId.
 router.get(
   '/mine',
   requireAuth,
   requireSeller,
   getSellerProductsController,
 );
+
+// GET /api/products/:productId
+// Public details of one approved product.
+// No authentication is required.
+router.get('/:productId', getPublicProductController);
 
 // POST /api/products/upload-intent
 // Only authenticated Sellers can request upload permission.

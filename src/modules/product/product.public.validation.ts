@@ -23,9 +23,22 @@ export const listPublicProductsSchema = z
   })
   .strict();
 
+// Validate the public Product Details URL parameter.
+export const getPublicProductParamsSchema = z
+  .object({
+    productId: z
+      .string()
+      .regex(/^[a-f\d]{24}$/i, 'Invalid product identifier.'),
+  })
+  .strict();
+
 export type PublicProductSort =
   (typeof PUBLIC_PRODUCT_SORT_OPTIONS)[number];
 
 export type ListPublicProductsInput = z.infer<
   typeof listPublicProductsSchema
+>;
+
+export type GetPublicProductParams = z.infer<
+  typeof getPublicProductParamsSchema
 >;
