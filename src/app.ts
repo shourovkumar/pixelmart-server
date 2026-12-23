@@ -8,6 +8,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { env } from './config/env.js';
 import { auth } from './modules/auth/auth.js';
 
+import productRouter from './modules/product/product.routes.js';
 import userRouter from './modules/user/user.routes.js';
 import healthRouter from './routes/health.routes.js';
 
@@ -46,6 +47,9 @@ app.use('/api/health', healthRouter);
 
 // User APIs.
 app.use('/api/users', userRouter);
+
+// Product APIs.
+app.use('/api/products', productRouter);
 
 // Not Found Handler.
 app.use((request, response) => {
