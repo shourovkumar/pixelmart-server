@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   AdminProductServiceError,
   approveAdminProduct,
+  archiveAdminProduct,
   getAdminProduct,
   listAdminProducts,
   rejectAdminProduct,
@@ -168,6 +169,50 @@ export async function rejectAdminProductController(
     response.status(200).json({
       success: true,
       message: 'Product rejected successfully.',
+      data: {
+        product: result,
+      },
+    });
+  } catch (error) {
+    if (error instanceof AdminProductServiceError) {
+      response.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+
+      return;
+    }
+
+    next(error);
+  }
+}
+
+// Archive an approved or rejected product.
+export async function archiveAdminProductController(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  const parsed = adminProductParamsSchema.safeParse(request.params);
+
+  if (!parsed.success) {
+    response.status(400).json({
+      success: false,
+      message: 'Invalid product identifier.',
+      errors: parsed.error.flatten(),
+    });
+
+    return;
+  }
+
+  try {
+    const result = await archiveAdminProduct(
+      parsed.data.productId,
+    );
+
+    response.status(200).json({
+      success: true,
+      message: 'Product archived successfully.',
       data: {
         product: result,
       },

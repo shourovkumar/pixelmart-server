@@ -330,3 +330,73 @@ export async function rejectAdminProduct(
 
   return serializeAdminProduct(updatedProduct as StoredProduct);
 }
+
+// Archive an approved or rejected product.
+export async function archiveAdminProduct(
+  productId: string,
+) {
+  const _id = getObjectId(productId);
+
+  const products = database.collection<ProductDocument>('products');
+
+  const product = await products.findOne({ _id });
+
+  if (!product) {
+    throw new AdminProductServiceError(
+      404,
+      'Product was not found.',
+    );
+  }
+
+  if (product.status === 'archived') {
+    throw new AdminProductServiceError(
+      409,
+      'This product is already archived.',
+    );
+  }
+
+  // Pending products must complete the review process first.
+  if (
+    product.status !== 'approved' &&
+    product.status !== 'rejected'
+  ) {
+    throw new AdminProductServiceError(
+      409,
+      'Only approved or rejected products can be archived.',
+    );
+  }
+
+  const currentStatus = product.status;
+  const now = new Date();
+
+  // Conditional update prevents a simultaneous status change
+  // from being overwritten by this archive operation.
+  const result = await products.updateOne(
+    {
+      _id,
+      status: currentStatus,
+    },
+    {
+      $set: {
+        status: 'archived',
+        updatedAt: now,
+      },
+    },
+  );
+
+  if (result.modifiedCount !== 1) {
+    throw new AdminProductServiceError(
+      409,
+      'The product status changed before archiving. Refresh and try again.',
+    );
+  }
+
+  const archivedProduct = await products.findOne({ _id });
+
+  if (!archivedProduct) {
+    throw new Error('Archived product could not be retrieved.');
+  }
+
+  // Product metadata and Supabase storage file are preserved.
+  return serializeAdminProduct(archivedProduct as StoredProduct);
+}

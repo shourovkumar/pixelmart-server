@@ -5,6 +5,7 @@ import { requireAdmin } from '../../middlewares/role.middleware.js';
 
 import {
   approveAdminProductController,
+  archiveAdminProductController,
   getAdminProductController,
   listAdminProductsController,
   rejectAdminProductController,
@@ -26,5 +27,8 @@ router.patch('/:productId/approve', approveAdminProductController);
 
 // PATCH /api/admin/products/:productId/reject
 router.patch('/:productId/reject', rejectAdminProductController);
+
+// PATCH /api/admin/products/:productId/archive
+router.patch('/:productId/archive', archiveAdminProductController);
 
 export default router;
