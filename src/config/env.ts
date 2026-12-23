@@ -10,11 +10,24 @@ const envSchema = z.object({
 
   BETTER_AUTH_URL: z.string().url(),
 
-  BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must contain at least 32 characters.'),
+  BETTER_AUTH_SECRET: z
+    .string()
+    .min(32, 'BETTER_AUTH_SECRET must contain at least 32 characters.'),
 
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required.'),
 
   MONGODB_DB_NAME: z.string().min(1).default('pixelmart'),
+
+  // Supabase Storage configuration.
+  SUPABASE_URL: z.string().url(),
+
+  SUPABASE_SECRET_KEY: z
+    .string()
+    .min(1, 'SUPABASE_SECRET_KEY is required.'),
+
+  SUPABASE_PRODUCT_BUCKET: z
+    .string()
+    .min(1, 'SUPABASE_PRODUCT_BUCKET is required.'),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
