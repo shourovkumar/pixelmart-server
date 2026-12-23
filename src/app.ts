@@ -8,6 +8,8 @@ import { toNodeHandler } from 'better-auth/node';
 import { env } from './config/env.js';
 import { auth } from './modules/auth/auth.js';
 
+import cartRouter from './modules/cart/cart.routes.js';
+
 import productAdminRouter from './modules/product/product.admin.routes.js';
 import productRouter from './modules/product/product.routes.js';
 
@@ -52,6 +54,9 @@ app.use('/api/health', healthRouter);
 
 // User APIs.
 app.use('/api/users', userRouter);
+
+// Buyer Shopping Cart APIs.
+app.use('/api/cart', cartRouter);
 
 // Seller Product APIs.
 app.use('/api/products', productRouter);
