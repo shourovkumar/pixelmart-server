@@ -8,7 +8,20 @@ import {
   createProductUploadIntentController,
 } from './product.controller.js';
 
+import {
+  getSellerProductsController,
+} from './product.seller.controller.js';
+
 const router = Router();
+
+// GET /api/products/mine
+// A Seller can only retrieve products owned by their own account.
+router.get(
+  '/mine',
+  requireAuth,
+  requireSeller,
+  getSellerProductsController,
+);
 
 // POST /api/products/upload-intent
 // Only authenticated Sellers can request upload permission.
