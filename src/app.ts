@@ -9,6 +9,7 @@ import { env } from './config/env.js';
 import { auth } from './modules/auth/auth.js';
 
 import productRouter from './modules/product/product.routes.js';
+import sellerApplicationAdminRouter from './modules/seller-application/seller-application.admin.routes.js';
 import sellerApplicationRouter from './modules/seller-application/seller-application.routes.js';
 import userRouter from './modules/user/user.routes.js';
 import healthRouter from './routes/health.routes.js';
@@ -52,8 +53,11 @@ app.use('/api/users', userRouter);
 // Product APIs.
 app.use('/api/products', productRouter);
 
-// Seller Application APIs.
+// Buyer Seller Application APIs.
 app.use('/api/seller-applications', sellerApplicationRouter);
+
+// Admin Seller Application APIs.
+app.use('/api/admin/seller-applications', sellerApplicationAdminRouter);
 
 // Not Found Handler.
 app.use((request, response) => {
