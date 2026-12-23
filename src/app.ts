@@ -8,9 +8,12 @@ import { toNodeHandler } from 'better-auth/node';
 import { env } from './config/env.js';
 import { auth } from './modules/auth/auth.js';
 
+import productAdminRouter from './modules/product/product.admin.routes.js';
 import productRouter from './modules/product/product.routes.js';
+
 import sellerApplicationAdminRouter from './modules/seller-application/seller-application.admin.routes.js';
 import sellerApplicationRouter from './modules/seller-application/seller-application.routes.js';
+
 import userRouter from './modules/user/user.routes.js';
 import healthRouter from './routes/health.routes.js';
 
@@ -50,8 +53,11 @@ app.use('/api/health', healthRouter);
 // User APIs.
 app.use('/api/users', userRouter);
 
-// Product APIs.
+// Seller Product APIs.
 app.use('/api/products', productRouter);
+
+// Admin Product APIs.
+app.use('/api/admin/products', productAdminRouter);
 
 // Buyer Seller Application APIs.
 app.use('/api/seller-applications', sellerApplicationRouter);
@@ -68,7 +74,12 @@ app.use((request, response) => {
 });
 
 // Global Error Handler.
-const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
+const errorHandler: ErrorRequestHandler = (
+  error,
+  _request,
+  response,
+  _next,
+) => {
   console.error('[API ERROR]', error);
 
   return response.status(500).json({

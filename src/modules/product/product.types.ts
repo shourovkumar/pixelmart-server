@@ -1,6 +1,9 @@
 import type { ObjectId } from 'mongodb';
 
-import type { ProductCategory, ProductStatus } from './product.constants.js';
+import type {
+  ProductCategory,
+  ProductStatus,
+} from './product.constants.js';
 
 export interface ProductFile {
   storageKey: string;
@@ -49,6 +52,10 @@ export interface ProductDocument {
   reviewCount: number;
 
   rejectionReason?: string;
+
+  reviewedAt?: Date;
+
+  reviewedBy?: string;
 
   createdAt: Date;
 
