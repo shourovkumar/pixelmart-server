@@ -9,6 +9,7 @@ import { env } from './config/env.js';
 import { auth } from './modules/auth/auth.js';
 
 import productRouter from './modules/product/product.routes.js';
+import sellerApplicationRouter from './modules/seller-application/seller-application.routes.js';
 import userRouter from './modules/user/user.routes.js';
 import healthRouter from './routes/health.routes.js';
 
@@ -51,6 +52,9 @@ app.use('/api/users', userRouter);
 // Product APIs.
 app.use('/api/products', productRouter);
 
+// Seller Application APIs.
+app.use('/api/seller-applications', sellerApplicationRouter);
+
 // Not Found Handler.
 app.use((request, response) => {
   return response.status(404).json({
@@ -78,4 +82,3 @@ const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => 
 app.use(errorHandler);
 
 export { app };
-
