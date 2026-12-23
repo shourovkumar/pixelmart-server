@@ -12,7 +12,16 @@ import {
   getSellerProductsController,
 } from './product.seller.controller.js';
 
+import {
+  listPublicProductsController,
+} from './product.public.controller.js';
+
 const router = Router();
+
+// Public marketplace product listing.
+// GET /api/products
+// Returns approved products only. Authentication is not required.
+router.get('/', listPublicProductsController);
 
 // GET /api/products/mine
 // A Seller can only retrieve products owned by their own account.
