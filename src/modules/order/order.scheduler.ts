@@ -1,6 +1,4 @@
-import {
-  expirePendingOrders,
-} from './order.service.js';
+import { expirePendingOrders } from '../payment/payment.expiration.service.js';
 
 const ORDER_EXPIRATION_CHECK_INTERVAL_MS = 60 * 1000;
 
@@ -20,15 +18,12 @@ async function runExpirationCheck(): Promise<void> {
 
       if (expiredCount > 0) {
         console.log(
-          `[ORDER EXPIRATION] ${expiredCount} pending Order(s) marked as expired.`,
+          `[ORDER EXPIRATION] ${expiredCount} Order(s) and their unfinished Payment Attempt(s) marked as expired.`,
         );
       }
     } catch (error) {
       // Expiration failure should not crash the API server.
-      console.error(
-        '[ORDER EXPIRATION] Scheduled check failed:',
-        error,
-      );
+      console.error('[ORDER EXPIRATION] Scheduled check failed:', error);
     }
   })();
 
@@ -57,9 +52,7 @@ export async function startOrderExpirationScheduler(): Promise<void> {
     void runExpirationCheck();
   }, ORDER_EXPIRATION_CHECK_INTERVAL_MS);
 
-  console.log(
-    'Order expiration scheduler started. Check interval: 60 seconds.',
-  );
+  console.log('Order expiration scheduler started. Check interval: 60 seconds.');
 }
 
 // Stop the scheduler and finish any active database check.

@@ -28,6 +28,24 @@ const envSchema = z.object({
   SUPABASE_PRODUCT_BUCKET: z
     .string()
     .min(1, 'SUPABASE_PRODUCT_BUCKET is required.'),
+
+  // SSLCOMMERZ Sandbox / Live configuration.
+  SSLCOMMERZ_STORE_ID: z
+    .string()
+    .trim()
+    .min(1, 'SSLCOMMERZ_STORE_ID is required.'),
+
+  SSLCOMMERZ_STORE_PASSWORD: z
+    .string()
+    .min(1, 'SSLCOMMERZ_STORE_PASSWORD is required.'),
+
+  SSLCOMMERZ_MODE: z
+    .enum(['sandbox', 'live'])
+    .default('sandbox'),
+
+  // Optional public Backend URL used for Gateway callbacks and IPN.
+  // Falls back to BETTER_AUTH_URL when not configured.
+  SSLCOMMERZ_CALLBACK_BASE_URL: z.string().url().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

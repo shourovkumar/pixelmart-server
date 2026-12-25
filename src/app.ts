@@ -10,6 +10,8 @@ import { auth } from './modules/auth/auth.js';
 
 import cartRouter from './modules/cart/cart.routes.js';
 import orderRouter from './modules/order/order.routes.js';
+import paymentAdminRouter from './modules/payment/payment.admin.routes.js';
+import paymentRouter from './modules/payment/payment.routes.js';
 
 import productAdminRouter from './modules/product/product.admin.routes.js';
 import productRouter from './modules/product/product.routes.js';
@@ -62,6 +64,12 @@ app.use('/api/cart', cartRouter);
 // Buyer Order APIs.
 app.use('/api/orders', orderRouter);
 
+// Buyer Payment APIs.
+app.use('/api/payments', paymentRouter);
+
+// Admin Payment Review APIs.
+app.use('/api/admin/payments', paymentAdminRouter);
+
 // Seller Product APIs.
 app.use('/api/products', productRouter);
 
@@ -83,12 +91,7 @@ app.use((request, response) => {
 });
 
 // Global Error Handler.
-const errorHandler: ErrorRequestHandler = (
-  error,
-  _request,
-  response,
-  _next,
-) => {
+const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
   console.error('[API ERROR]', error);
 
   return response.status(500).json({

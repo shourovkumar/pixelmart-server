@@ -12,6 +12,10 @@ import {
 } from './modules/order/order.indexes.js';
 
 import {
+  ensurePaymentIndexes,
+} from './modules/payment/payment.indexes.js';
+
+import {
   startOrderExpirationScheduler,
   stopOrderExpirationScheduler,
 } from './modules/order/order.scheduler.js';
@@ -23,6 +27,9 @@ async function startServer(): Promise<void> {
 
     // Initialize Order indexes before accepting Checkout requests.
     await ensureOrderIndexes();
+
+    // Initialize Payment indexes before accepting Payment requests.
+    await ensurePaymentIndexes();
 
     // Start automatic expiration after MongoDB is ready.
     await startOrderExpirationScheduler();
@@ -36,6 +43,7 @@ async function startServer(): Promise<void> {
       console.log(`Health: http://localhost:${env.PORT}/api/health`);
       console.log('Order expiration: Active');
       console.log('Order expiration interval: 60 seconds');
+      console.log('Payment database: Ready');
       console.log('------------------------------------');
     });
 

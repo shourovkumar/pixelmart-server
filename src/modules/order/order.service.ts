@@ -19,6 +19,10 @@ import {
   PLATFORM_COMMISSION_RATE_BPS,
 } from './order.constants.js';
 
+import {
+  expirePendingOrdersForCart,
+} from '../payment/payment.expiration.service.js';
+
 import type {
   OrderBuyerSnapshot,
   OrderDocument,
@@ -384,6 +388,27 @@ export async function createOrder(
 
   const buyerId = buyerObjectId.toHexString();
 
+  // Check for unresolved payment reviews before returning
+  // an existing Order through the idempotency fast path.
+  const unresolvedPaymentReview = await orders.findOne(
+    {
+      'buyer.userId': buyerId,
+      paymentStatus: 'review_required',
+    },
+    {
+      projection: {
+        orderNumber: 1,
+      },
+    },
+  );
+
+  if (unresolvedPaymentReview) {
+    throw new OrderServiceError(
+      409,
+      'Your previous payment is still under review. New Checkout is temporarily unavailable until that review is resolved.',
+    );
+  }
+
   // Fast path for a repeated idempotency request.
   const existingByKey = await findExistingOrder(
     buyerId,
@@ -482,24 +507,35 @@ export async function createOrder(
           cartFingerprint =
             createCartFingerprint(productIds);
 
-          // Expire previous pending Orders for this
-          // identical Cart before allowing a new Checkout.
-          await orders.updateMany(
+          // Do not allow another Checkout while any previous
+          // Payment for this Buyer is awaiting manual review.
+          const unresolvedPaymentReview = await orders.findOne(
             {
               'buyer.userId': buyerId,
-              cartFingerprint,
-              orderStatus: 'pending_payment',
-              expiresAt: {
-                $lte: now,
-              },
+              paymentStatus: 'review_required',
             },
             {
-              $set: {
-                orderStatus: 'expired',
-                updatedAt: now,
+              session,
+              projection: {
+                orderNumber: 1,
               },
             },
-            { session },
+          );
+
+          if (unresolvedPaymentReview) {
+            throw new OrderServiceError(
+              409,
+              'Your previous payment is still under review. New Checkout is temporarily unavailable until that review is resolved.',
+            );
+          }
+
+          // Expire previous pending Orders and their
+          // unfinished Payment Attempts in this transaction.
+          await expirePendingOrdersForCart(
+            buyerId,
+            cartFingerprint,
+            now,
+            session,
           );
 
           // Reuse a still-active Order from the same Cart.
