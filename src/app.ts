@@ -9,6 +9,7 @@ import { env } from './config/env.js';
 import { auth } from './modules/auth/auth.js';
 
 import cartRouter from './modules/cart/cart.routes.js';
+import orderRouter from './modules/order/order.routes.js';
 
 import productAdminRouter from './modules/product/product.admin.routes.js';
 import productRouter from './modules/product/product.routes.js';
@@ -57,6 +58,9 @@ app.use('/api/users', userRouter);
 
 // Buyer Shopping Cart APIs.
 app.use('/api/cart', cartRouter);
+
+// Buyer Order APIs.
+app.use('/api/orders', orderRouter);
 
 // Seller Product APIs.
 app.use('/api/products', productRouter);

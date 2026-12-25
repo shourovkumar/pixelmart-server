@@ -2,12 +2,22 @@ import { app } from './app.js';
 
 import { env } from './config/env.js';
 
-import { closeDatabase, connectToDatabase } from './database/mongodb.js';
+import {
+  closeDatabase,
+  connectToDatabase,
+} from './database/mongodb.js';
+
+import {
+  ensureOrderIndexes,
+} from './modules/order/order.indexes.js';
 
 async function startServer(): Promise<void> {
   try {
     // Connect to MongoDB before accepting requests.
     await connectToDatabase();
+
+    // Initialize Order indexes before accepting Checkout requests.
+    await ensureOrderIndexes();
 
     const httpServer = app.listen(env.PORT, () => {
       console.log('------------------------------------');
