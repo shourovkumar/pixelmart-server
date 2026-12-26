@@ -9,6 +9,8 @@ export const PAYMENT_REVIEW_AUDIT_ACTIONS = [
   'refund_completed',
   'refund_failed',
   'review_note_added',
+  'pending_gateway_hold',
+  'pending_gateway_hold_released',
 ] as const;
 
 export type PaymentReviewAuditAction = (typeof PAYMENT_REVIEW_AUDIT_ACTIONS)[number];
