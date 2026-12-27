@@ -10,6 +10,7 @@ import { auth } from './modules/auth/auth.js';
 
 import cartRouter from './modules/cart/cart.routes.js';
 import orderRouter from './modules/order/order.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 
 import paymentAdminRouter from './modules/payment/payment.admin.routes.js';
 import paymentRouter from './modules/payment/payment.routes.js';
@@ -70,6 +71,7 @@ app.use('/api/cart', cartRouter);
 
 // Buyer Order APIs.
 app.use('/api/orders', orderRouter);
+app.use('/api/dashboard', dashboardRoutes);
 
 // Buyer Payment APIs.
 app.use('/api/payments', paymentRouter);

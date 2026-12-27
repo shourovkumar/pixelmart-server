@@ -67,6 +67,18 @@ export async function ensureOrderIndexes(): Promise<void> {
     },
   );
 
+  // Paid Seller Sales and Dashboard Aggregations.
+  await orders.createIndex(
+    {
+      paymentStatus: 1,
+      'items.seller.sellerId': 1,
+      'payment.paidAt': -1,
+    },
+    {
+      name: 'seller_paid_sales',
+    },
+  );
+
   // Admin Order Management.
   await orders.createIndex(
     {
