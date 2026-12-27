@@ -10,16 +10,20 @@ import { auth } from './modules/auth/auth.js';
 
 import cartRouter from './modules/cart/cart.routes.js';
 import orderRouter from './modules/order/order.routes.js';
+
 import paymentAdminRouter from './modules/payment/payment.admin.routes.js';
 import paymentRouter from './modules/payment/payment.routes.js';
 
 import productAdminRouter from './modules/product/product.admin.routes.js';
 import productRouter from './modules/product/product.routes.js';
 
+import recommendationRouter from './modules/recommendation/recommendation.routes.js';
+
 import sellerApplicationAdminRouter from './modules/seller-application/seller-application.admin.routes.js';
 import sellerApplicationRouter from './modules/seller-application/seller-application.routes.js';
 
 import userRouter from './modules/user/user.routes.js';
+
 import healthRouter from './routes/health.routes.js';
 
 const app = express();
@@ -33,8 +37,11 @@ app.use(helmet());
 app.use(
   cors({
     origin: env.CLIENT_URL,
+
     credentials: true,
+
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+
     allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 );
@@ -76,6 +83,9 @@ app.use('/api/products', productRouter);
 // Admin Product APIs.
 app.use('/api/admin/products', productAdminRouter);
 
+// AI Product Recommendation APIs.
+app.use('/api/recommendations', recommendationRouter);
+
 // Buyer Seller Application APIs.
 app.use('/api/seller-applications', sellerApplicationRouter);
 
@@ -91,7 +101,12 @@ app.use((request, response) => {
 });
 
 // Global Error Handler.
-const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
+const errorHandler: ErrorRequestHandler = (
+  error,
+  _request,
+  response,
+  _next,
+) => {
   console.error('[API ERROR]', error);
 
   return response.status(500).json({

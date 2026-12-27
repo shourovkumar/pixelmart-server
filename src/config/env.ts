@@ -2,7 +2,9 @@ import 'dotenv/config';
 import { z } from 'zod';
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
 
   PORT: z.coerce.number().int().positive().default(5000),
 
@@ -46,6 +48,14 @@ const envSchema = z.object({
   // Optional public Backend URL used for Gateway callbacks and IPN.
   // Falls back to BETTER_AUTH_URL when not configured.
   SSLCOMMERZ_CALLBACK_BASE_URL: z.string().url().optional(),
+
+  // Optional OpenRouter API key.
+  // Without a key, database-based recommendation fallback remains active.
+  OPENROUTER_API_KEY: z
+    .string()
+    .trim()
+    .min(1, 'OPENROUTER_API_KEY cannot be empty.')
+    .optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -54,7 +64,9 @@ if (!parsedEnv.success) {
   console.error('Invalid environment configuration:');
 
   for (const issue of parsedEnv.error.issues) {
-    console.error(`- ${issue.path.join('.')}: ${issue.message}`);
+    console.error(
+      `- ${issue.path.join('.')}: ${issue.message}`,
+    );
   }
 
   throw new Error('Application environment validation failed.');
