@@ -1,8 +1,10 @@
-import { ObjectId, type Filter } from 'mongodb';
+import { ObjectId, type Document, type Filter } from 'mongodb';
 
 import { database } from '../../database/mongodb.js';
 
 import type { ProductDocument } from './product.types.js';
+
+import { ALLOWED_PRODUCT_FILE_EXTENSIONS } from './product.constants.js';
 
 import type {
   ListPublicProductsInput,
@@ -112,20 +114,29 @@ function serializePublicProductDetails(
 }
 
 // Public marketplace product listing.
-// Only approved products can ever be returned.
+// Every filter is applied server-side and only approved products are returned.
 export async function listPublicProducts(
   input: ListPublicProductsInput,
 ) {
   const products =
     database.collection<ProductDocument>('products');
 
-  // Public visitors can never override this status filter.
   const filter: Filter<ProductDocument> = {
     status: 'approved',
   };
 
   if (input.category) {
     filter.category = input.category;
+  }
+
+  if (input.fileType) {
+    filter.fileType = input.fileType;
+  }
+
+  if (input.minRating !== undefined) {
+    filter.averageRating = {
+      $gte: input.minRating,
+    };
   }
 
   if (input.search) {
@@ -146,7 +157,13 @@ export async function listPublicProducts(
 
   const skip = (input.page - 1) * input.limit;
 
-  // Calculate discounted prices before price-based sorting.
+  if (!Number.isSafeInteger(skip)) {
+    throw new PublicProductServiceError(
+      400,
+      'Requested product page is too large.',
+    );
+  }
+
   const sortOptions: Record<
     PublicProductSort,
     Record<string, 1 | -1>
@@ -176,33 +193,50 @@ export async function listPublicProducts(
     },
   };
 
-  const [documents, total] = await Promise.all([
+  const listingPipeline: Document[] = [
+    {
+      $match: filter,
+    },
+    {
+      $addFields: {
+        effectivePrice: {
+          $ifNull: ['$discountPrice', '$regularPrice'],
+        },
+      },
+    },
+  ];
+
+  if (input.minPrice !== undefined || input.maxPrice !== undefined) {
+    const priceCondition: Record<string, number> = {};
+
+    if (input.minPrice !== undefined) {
+      priceCondition.$gte = input.minPrice;
+    }
+
+    if (input.maxPrice !== undefined) {
+      priceCondition.$lte = input.maxPrice;
+    }
+
+    listingPipeline.push({
+      $match: {
+        effectivePrice: priceCondition,
+      },
+    });
+  }
+
+  const [documents, countRows, storedFileTypes] = await Promise.all([
     products
       .aggregate<StoredPublicProduct>([
-        {
-          $match: filter,
-        },
-
-        {
-          $addFields: {
-            effectivePrice: {
-              $ifNull: ['$discountPrice', '$regularPrice'],
-            },
-          },
-        },
-
+        ...listingPipeline,
         {
           $sort: sortOptions[input.sort],
         },
-
         {
           $skip: skip,
         },
-
         {
           $limit: input.limit,
         },
-
         {
           $project: {
             effectivePrice: 0,
@@ -211,8 +245,32 @@ export async function listPublicProducts(
       ])
       .toArray(),
 
-    products.countDocuments(filter),
+    products
+      .aggregate<{ total: number }>([
+        ...listingPipeline,
+        {
+          $count: 'total',
+        },
+      ])
+      .toArray(),
+
+    products.distinct('fileType', {
+      status: 'approved',
+    }),
   ]);
+
+  const total = countRows[0]?.total ?? 0;
+
+  const allowedExtensions = ALLOWED_PRODUCT_FILE_EXTENSIONS as readonly string[];
+
+  const availableFileTypes = Array.from(
+    new Set(
+      storedFileTypes
+        .filter((value): value is string => typeof value === 'string')
+        .map(value => value.toLowerCase())
+        .filter(value => allowedExtensions.includes(value)),
+    ),
+  ).sort();
 
   return {
     products: documents.map(serializePublicProduct),
@@ -227,7 +285,12 @@ export async function listPublicProducts(
     filters: {
       search: input.search ?? null,
       category: input.category ?? null,
+      fileType: input.fileType ?? null,
+      minPrice: input.minPrice ?? null,
+      maxPrice: input.maxPrice ?? null,
+      minRating: input.minRating ?? null,
       sort: input.sort,
+      availableFileTypes,
     },
   };
 }
