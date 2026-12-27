@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { recoverMissingGatewayCallbackController } from './payment.callback-recovery.admin.controller.js';
+
 import { requireAuth } from '../../middlewares/auth.middleware.js';
 
 import { requireAdmin } from '../../middlewares/role.middleware.js';
@@ -18,6 +20,12 @@ import {
   holdExpiredPendingPaymentController,
   releaseFailedPendingPaymentHoldController,
 } from './payment.pending-hold.admin.controller.js';
+
+import {
+  checkPaymentRefundStatusController,
+  initiatePaymentRefundController,
+  listPaymentRefundsController,
+} from './payment.refund.admin.controller.js';
 
 const router = Router();
 
@@ -40,6 +48,21 @@ router.post(
   '/reviews/:attemptId/gateway-hold/release',
   releaseFailedPendingPaymentHoldController,
 );
+
+// Retrieve Refund History for a Payment Attempt.
+router.get('/reviews/:attemptId/refunds', listPaymentRefundsController);
+
+// Initiate an Admin-approved Partial or Full Refund.
+router.post('/reviews/:attemptId/refunds', initiatePaymentRefundController);
+
+// Query authoritative SSLCOMMERZ Refund Status.
+router.post(
+  '/reviews/:attemptId/refunds/:refundId/status',
+  checkPaymentRefundStatusController,
+);
+
+// Recover a missing browser Callback/IPN after authoritative SSLCOMMERZ Validation.
+router.post('/reviews/:attemptId/recover-callback', recoverMissingGatewayCallbackController);
 
 // Retrieve a Payment Attempt and its Audit History.
 router.get('/reviews/:attemptId', getPaymentReviewDetailsController);

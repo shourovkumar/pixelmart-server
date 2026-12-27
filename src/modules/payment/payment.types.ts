@@ -4,6 +4,7 @@ export const PAYMENT_ATTEMPT_STATUSES = [
   'initiating',
   'pending',
   'paid',
+  'refunded',
   'failed',
   'cancelled',
   'expired',

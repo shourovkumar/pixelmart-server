@@ -81,5 +81,16 @@ export async function validateGatewayTransaction(
     throw new PaymentGatewayError(502, 'SSLCOMMERZ returned an unexpected Validation response.');
   }
 
-  return result as GatewayValidationResponse;
+  const validation = result as GatewayValidationResponse;
+
+  // Fail closed if SSLCOMMERZ API authentication
+  // was not explicitly confirmed.
+  if (validation.APIConnect !== 'DONE') {
+    throw new PaymentGatewayError(
+      502,
+      'SSLCOMMERZ Transaction Validation could not authenticate or complete the request.',
+    );
+  }
+
+  return validation;
 }
