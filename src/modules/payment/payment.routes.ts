@@ -29,20 +29,40 @@ router.post(
 );
 
 // Public browser callbacks.
-// None of these callbacks can confirm a successful payment.
+// They redirect to informational pages only.
+// The IPN and server-side gateway validation remain responsible
+// for confirming payment status.
 router.all(
   '/callback/success',
-  handlePaymentCallbackController,
+  (request, response) => {
+    handlePaymentCallbackController(
+      request,
+      response,
+      'success',
+    );
+  },
 );
 
 router.all(
   '/callback/fail',
-  handlePaymentCallbackController,
+  (request, response) => {
+    handlePaymentCallbackController(
+      request,
+      response,
+      'failed',
+    );
+  },
 );
 
 router.all(
   '/callback/cancel',
-  handlePaymentCallbackController,
+  (request, response) => {
+    handlePaymentCallbackController(
+      request,
+      response,
+      'cancelled',
+    );
+  },
 );
 
 // Authentication applies only to Buyer Payment APIs.

@@ -5,20 +5,27 @@ import type {
 
 import { env } from '../../config/env.js';
 
-// Gateway callbacks are browser redirects, not proof of payment.
-// The Order History will show the actual server-verified status.
+export type PaymentCallbackResult =
+  | 'success'
+  | 'failed'
+  | 'cancelled';
+
+const paymentResultRoutes: Record<PaymentCallbackResult, string> = {
+  success: '/payment/success',
+  failed: '/payment/failed',
+  cancelled: '/payment/cancelled',
+};
+
+// Browser callbacks only identify which gateway response page to display.
+// They never prove payment or update the Order's verified payment status.
 export function handlePaymentCallbackController(
   _request: Request,
   response: Response,
+  result: PaymentCallbackResult,
 ): void {
   const destination = new URL(
-    '/dashboard/buyer/orders',
+    paymentResultRoutes[result],
     env.CLIENT_URL,
-  );
-
-  destination.searchParams.set(
-    'payment',
-    'check-status',
   );
 
   response.redirect(
