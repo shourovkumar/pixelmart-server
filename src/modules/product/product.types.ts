@@ -12,6 +12,20 @@ export interface ProductFile {
   sizeBytes: number;
 }
 
+export type ProductReviewStatus = 'published' | 'hidden';
+
+export interface ProductReview {
+  id: string;
+  userId: string;
+  buyerName: string;
+  rating: number;
+  comment: string;
+  verifiedPurchase: true;
+  status: ProductReviewStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface ProductDocument {
   _id?: ObjectId;
 
@@ -50,6 +64,8 @@ export interface ProductDocument {
   averageRating: number;
 
   reviewCount: number;
+
+  reviews?: ProductReview[];
 
   rejectionReason?: string;
 
