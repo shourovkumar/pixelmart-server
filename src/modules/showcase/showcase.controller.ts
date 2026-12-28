@@ -1,11 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import {
+  getPublicCreator,
   listHomepageReviews,
   listPublicCreators,
 } from './showcase.service.js';
 
-import { showcaseListQuerySchema } from './showcase.validation.js';
+import {
+  getPublicCreatorParamsSchema,
+  showcaseListQuerySchema,
+} from './showcase.validation.js';
 
 function parseQuery(request: Request, response: Response) {
   const parsed = showcaseListQuerySchema.safeParse(request.query);
@@ -61,6 +65,43 @@ export async function listHomepageReviewsController(
       success: true,
       message: 'Featured customer reviews retrieved successfully.',
       data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getPublicCreatorController(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  const parsed = getPublicCreatorParamsSchema.safeParse(request.params);
+
+  if (!parsed.success) {
+    response.status(400).json({
+      success: false,
+      message: 'Invalid creator identifier.',
+      errors: parsed.error.flatten(),
+    });
+    return;
+  }
+
+  try {
+    const creator = await getPublicCreator(parsed.data.creatorId);
+
+    if (!creator) {
+      response.status(404).json({
+        success: false,
+        message: 'Creator storefront was not found.',
+      });
+      return;
+    }
+
+    response.status(200).json({
+      success: true,
+      message: 'Creator storefront retrieved successfully.',
+      data: { creator },
     });
   } catch (error) {
     next(error);

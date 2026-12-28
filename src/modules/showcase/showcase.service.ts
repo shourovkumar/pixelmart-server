@@ -1,4 +1,4 @@
-import type { Document, ObjectId } from 'mongodb';
+import { ObjectId, type Document } from 'mongodb';
 
 import { database } from '../../database/mongodb.js';
 
@@ -195,6 +195,82 @@ export async function listPublicCreators(input: ShowcaseListQuery) {
   return {
     creators: result?.items ?? [],
     pagination: getPagination(total, input.page, input.limit),
+  };
+}
+
+
+/**
+ * Return a public storefront for an active, approved creator.
+ *
+ * Product statistics use the exact same sellerId and approved-status
+ * filter as the public marketplace product listing.
+ */
+export async function getPublicCreator(creatorId: string) {
+  const users = database.collection<SellerShowcaseUserDocument>('user');
+  const products = database.collection<ProductDocument>('products');
+
+  const [creator, stats] = await Promise.all([
+    users.findOne({
+      _id: new ObjectId(creatorId),
+      role: 'seller',
+      accountStatus: 'active',
+      'sellerApplication.status': 'approved',
+    }),
+
+    products.aggregate<{
+      productCount: number;
+      totalSales: number;
+      reviewCount: number;
+      ratingPoints: number;
+    }>([
+      {
+        $match: {
+          sellerId: creatorId,
+          status: 'approved',
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          productCount: { $sum: 1 },
+          totalSales: {
+            $sum: { $ifNull: ['$totalSales', 0] },
+          },
+          reviewCount: {
+            $sum: { $ifNull: ['$reviewCount', 0] },
+          },
+          ratingPoints: {
+            $sum: {
+              $multiply: [
+                { $ifNull: ['$averageRating', 0] },
+                { $ifNull: ['$reviewCount', 0] },
+              ],
+            },
+          },
+        },
+      },
+    ]).next(),
+  ]);
+
+  const application = creator?.sellerApplication;
+
+  if (!creator || !application || !stats || stats.productCount < 1) {
+    return null;
+  }
+
+  return {
+    id: creator._id.toString(),
+    ownerName: creator.name || application.storeName,
+    image: creator.image ?? null,
+    storeName: application.storeName,
+    description: application.storeDescription,
+    approvedAt: application.reviewedAt ?? application.appliedAt ?? null,
+    productCount: stats.productCount,
+    totalSales: stats.totalSales,
+    reviewCount: stats.reviewCount,
+    averageRating: stats.reviewCount > 0
+      ? Math.round((stats.ratingPoints / stats.reviewCount) * 10) / 10
+      : 0,
   };
 }
 
