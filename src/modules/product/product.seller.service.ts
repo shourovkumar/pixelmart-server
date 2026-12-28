@@ -19,7 +19,13 @@ function serializeSellerProduct(product: ProductDocument & {
     name: product.name,
     category: product.category,
     shortDescription: product.shortDescription,
+    description: product.description,
     thumbnailUrl: product.thumbnailUrl,
+    previewImages: product.previewImages ?? [],
+    tags: product.tags ?? [],
+    totalSales: product.totalSales ?? 0,
+    averageRating: product.averageRating ?? 0,
+    reviewCount: product.reviewCount ?? 0,
 
     file: {
       originalName: product.file.originalName,

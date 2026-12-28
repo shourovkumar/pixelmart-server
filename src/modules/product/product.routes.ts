@@ -13,6 +13,11 @@ import {
 } from './product.seller.controller.js';
 
 import {
+  archiveSellerProductController,
+  updateSellerProductController,
+} from './product.seller.manage.controller.js';
+
+import {
   getPublicProductController,
   listPublicProductsController,
 } from './product.public.controller.js';
@@ -32,6 +37,21 @@ router.get(
   requireAuth,
   requireSeller,
   getSellerProductsController,
+);
+
+// Seller-owned product editing and archiving.
+router.patch(
+  '/:productId',
+  requireAuth,
+  requireSeller,
+  updateSellerProductController,
+);
+
+router.patch(
+  '/:productId/archive',
+  requireAuth,
+  requireSeller,
+  archiveSellerProductController,
 );
 
 // GET /api/products/:productId

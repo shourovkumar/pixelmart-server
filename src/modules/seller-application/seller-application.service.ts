@@ -7,7 +7,10 @@ import type {
   SellerApplicationUserDocument,
 } from './seller-application.types.js';
 
-import type { SubmitSellerApplicationInput } from './seller-application.validation.js';
+import type {
+  SubmitSellerApplicationInput,
+  UpdateSellerStoreInput,
+} from './seller-application.validation.js';
 
 export class SellerApplicationServiceError extends Error {
   constructor(
@@ -146,5 +149,52 @@ export async function getMySellerApplication(userId: string) {
     role: user.role,
     accountStatus: user.accountStatus,
     application: user.sellerApplication ?? null,
+  };
+}
+
+/**
+ * Update the authenticated active Seller's public storefront settings.
+ *
+ * Only an approved Seller can update their own store.
+ * Personal profile image, contact details and moderation data
+ * are intentionally not modified.
+ */
+export async function updateMySellerStore(
+  userId: string,
+  input: UpdateSellerStoreInput,
+) {
+  const _id = getMongoUserId(userId);
+  const users = database.collection<SellerApplicationUserDocument>('user');
+  const now = new Date();
+
+  const result = await users.updateOne(
+    {
+      _id,
+      role: 'seller',
+      accountStatus: 'active',
+      'sellerApplication.status': 'approved',
+    },
+    {
+      $set: {
+        'sellerApplication.storeName': input.storeName,
+        'sellerApplication.storeDescription': input.storeDescription,
+        'sellerApplication.storeImage': input.storeImage || null,
+        updatedAt: now,
+      },
+    },
+  );
+
+  if (result.matchedCount !== 1) {
+    throw new SellerApplicationServiceError(
+      403,
+      'Only active Sellers with an approved store can update store settings.',
+    );
+  }
+
+  return {
+    storeName: input.storeName,
+    storeDescription: input.storeDescription,
+    storeImage: input.storeImage || null,
+    updatedAt: now,
   };
 }

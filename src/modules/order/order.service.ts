@@ -585,6 +585,32 @@ export async function createOrder(
             );
           }
 
+          // Write to each Product inside this Order transaction.
+          // Archive, Edit and Admin Removal also update the same Product
+          // document. MongoDB therefore detects concurrent lifecycle
+          // changes and prevents an Order from using a stale approved state.
+          for (const approvedProduct of approvedProducts) {
+            const guard = await products.updateOne(
+              {
+                _id: approvedProduct._id,
+                status: 'approved',
+              },
+              {
+                $inc: {
+                  checkoutGuardVersion: 1,
+                },
+              },
+              { session },
+            );
+
+            if (guard.modifiedCount !== 1) {
+              throw new OrderServiceError(
+                409,
+                'A Cart product changed while Checkout was being prepared. Please refresh your Cart.',
+              );
+            }
+          }
+
           const productMap = new Map(
             approvedProducts.map((product) => [
               product._id.toHexString(),

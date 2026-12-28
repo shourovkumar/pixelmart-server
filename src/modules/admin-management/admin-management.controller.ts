@@ -7,6 +7,7 @@ import {
   listAdminOrders,
   listAdminUsers,
   updateAdminUserAccountStatus,
+  updateAdminUserRole,
 } from './admin-management.service.js';
 
 const userQuerySchema = z.object({
@@ -45,6 +46,10 @@ const userParamsSchema = z.object({
 
 const updateStatusSchema = z.object({
   accountStatus: z.enum(['active', 'blocked']),
+});
+
+const updateRoleSchema = z.object({
+  role: z.enum(['buyer', 'seller', 'admin']),
 });
 
 function getAdminId(response: Response): string | null {
@@ -90,12 +95,25 @@ export async function listAdminUsersController(
       return;
     }
 
+    const adminId = getAdminId(response);
+
+    if (!adminId) {
+      response.status(401).json({
+        success: false,
+        message: 'Authentication is required.',
+      });
+      return;
+    }
+
     const data = await listAdminUsers(query.data);
 
     response.status(200).json({
       success: true,
       message: 'User accounts retrieved successfully.',
-      data,
+      data: {
+        ...data,
+        currentAdminId: adminId,
+      },
     });
   } catch (error) {
     handleManagementError(error, response, next);
@@ -145,6 +163,56 @@ export async function updateAdminUserStatusController(
       message: data.changed
         ? 'User account status updated successfully.'
         : 'User account already has this status.',
+      data,
+    });
+  } catch (error) {
+    handleManagementError(error, response, next);
+  }
+}
+
+// PATCH /api/admin/management/users/:userId/role
+export async function updateAdminUserRoleController(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const adminId = getAdminId(response);
+
+    if (!adminId) {
+      response.status(401).json({
+        success: false,
+        message: 'Authentication is required.',
+      });
+      return;
+    }
+
+    const params = userParamsSchema.safeParse(request.params);
+    const body = updateRoleSchema.safeParse(request.body);
+
+    if (!params.success || !body.success) {
+      response.status(400).json({
+        success: false,
+        message: 'Invalid user role update.',
+        errors: {
+          params: params.success ? undefined : params.error.flatten(),
+          body: body.success ? undefined : body.error.flatten(),
+        },
+      });
+      return;
+    }
+
+    const data = await updateAdminUserRole(
+      params.data.userId,
+      adminId,
+      body.data.role,
+    );
+
+    response.status(200).json({
+      success: true,
+      message: data.changed
+        ? 'User role updated successfully.'
+        : 'User already has this role.',
       data,
     });
   } catch (error) {

@@ -14,6 +14,7 @@ interface SellerShowcaseUserDocument {
   sellerApplication?: {
     storeName: string;
     storeDescription: string;
+    storeImage?: string | null;
     status: string;
     appliedAt?: Date;
     reviewedAt?: Date | null;
@@ -148,7 +149,12 @@ export async function listPublicCreators(input: ShowcaseListQuery) {
               ownerName: {
                 $ifNull: ['$name', '$sellerApplication.storeName'],
               },
-              image: { $ifNull: ['$image', null] },
+              image: {
+                $ifNull: [
+                  '$sellerApplication.storeImage',
+                  { $ifNull: ['$image', null] },
+                ],
+              },
               storeName: '$sellerApplication.storeName',
               description: '$sellerApplication.storeDescription',
               approvedAt: {
@@ -261,7 +267,7 @@ export async function getPublicCreator(creatorId: string) {
   return {
     id: creator._id.toString(),
     ownerName: creator.name || application.storeName,
-    image: creator.image ?? null,
+    image: application.storeImage ?? creator.image ?? null,
     storeName: application.storeName,
     description: application.storeDescription,
     approvedAt: application.reviewedAt ?? application.appliedAt ?? null,

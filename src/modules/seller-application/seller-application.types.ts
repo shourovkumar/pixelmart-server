@@ -5,6 +5,7 @@ export type SellerApplicationStatus = 'pending' | 'approved' | 'rejected';
 export interface SellerApplicationDocument {
   storeName: string;
   storeDescription: string;
+  storeImage?: string | null;
 
   contactEmail?: string;
   contactPhone?: string;

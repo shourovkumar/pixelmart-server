@@ -7,6 +7,7 @@ import {
   listAdminOrdersController,
   listAdminUsersController,
   updateAdminUserStatusController,
+  updateAdminUserRoleController,
 } from './admin-management.controller.js';
 
 const router = Router();
@@ -15,6 +16,7 @@ router.use(requireAuth, requireAdmin);
 
 router.get('/users', listAdminUsersController);
 router.patch('/users/:userId/status', updateAdminUserStatusController);
+router.patch('/users/:userId/role', updateAdminUserRoleController);
 router.get('/orders', listAdminOrdersController);
 
 export default router;

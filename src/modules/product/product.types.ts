@@ -65,6 +65,12 @@ export interface ProductDocument {
 
   reviewCount: number;
 
+  /**
+   * Incremented inside Order creation transactions.
+   * Serializes Checkout against concurrent Product lifecycle changes.
+   */
+  checkoutGuardVersion?: number;
+
   reviews?: ProductReview[];
 
   rejectionReason?: string;

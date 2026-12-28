@@ -4,9 +4,13 @@ import {
   getMySellerApplication,
   SellerApplicationServiceError,
   submitSellerApplication,
+  updateMySellerStore,
 } from './seller-application.service.js';
 
-import { submitSellerApplicationSchema } from './seller-application.validation.js';
+import {
+  submitSellerApplicationSchema,
+  updateSellerStoreSchema,
+} from './seller-application.validation.js';
 
 export async function submitSellerApplicationController(
   request: Request,
@@ -65,6 +69,50 @@ export async function getMySellerApplicationController(
       success: true,
       message: 'Seller application status retrieved successfully.',
       data: result,
+    });
+  } catch (error) {
+    if (error instanceof SellerApplicationServiceError) {
+      response.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+
+      return;
+    }
+
+    next(error);
+  }
+}
+
+export async function updateMySellerStoreController(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  const parsed = updateSellerStoreSchema.safeParse(request.body);
+
+  if (!parsed.success) {
+    response.status(400).json({
+      success: false,
+      message: 'Invalid Seller store settings.',
+      errors: parsed.error.flatten(),
+    });
+
+    return;
+  }
+
+  try {
+    const authenticatedUser = response.locals.authUser;
+
+    const store = await updateMySellerStore(
+      authenticatedUser.id,
+      parsed.data,
+    );
+
+    response.status(200).json({
+      success: true,
+      message: 'Your store settings were updated successfully.',
+      data: { store },
     });
   } catch (error) {
     if (error instanceof SellerApplicationServiceError) {
