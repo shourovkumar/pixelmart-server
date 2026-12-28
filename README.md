@@ -1,224 +1,204 @@
+
 # PixelMart — Server
 
-PixelMart Server is the REST API for the PixelMart digital product marketplace. It handles authentication, role-based authorization, marketplace products, shopping carts, orders, payment processing, seller operations, administration, and protected downloads.
+<p align="center">
+  <strong>REST API for a Digital Products Marketplace</strong><br />
+  Authentication, marketplace operations, orders, payments, reviews, and AI recommendations.
+</p>
 
-## Features
+<p align="center">
+  <a href="https://pixelmart-server-mnyp.onrender.com">Live API</a> ·
+  <a href="https://pixelmart-client-coral.vercel.app/">Live Client</a> ·
+  <a href="https://github.com/shourovkumar/pixelmart-server">Server Repository</a> ·
+  <a href="https://github.com/shourovkumar/pixelmart-client">Client Repository</a>
+</p>
 
-- Better Auth email/password authentication with buyer, seller, and admin roles.
-- MongoDB persistence.
-- Role-based and ownership-based API authorization.
-- Public product listing, search, sorting, filtering, and pagination.
-- Seller product submission and admin moderation.
-- Supabase signed upload and protected download workflows.
-- Buyer cart and order management.
-- Server-side price calculation and order snapshots.
-- SSLCommerz payment sessions, callbacks, IPN validation, and payment review workflows.
-- Payment reconciliation and refund review operations.
-- Seller sales and earnings analytics.
-- Admin marketplace analytics, user management, and order management.
-- Optional AI product recommendations through OpenRouter.
-- Helmet security headers, CORS, request validation, and centralized error handling.
-- Automatic pending-order expiration scheduler.
+---
+
+## Overview
+
+PixelMart Server is the backend API for the PixelMart digital products marketplace. It powers the client application and provides the server-side logic for authentication, role-based access, product workflows, shopping and order processing, payment verification, digital downloads, product reviews, and AI-powered recommendations.
+
+The API is built with Express and TypeScript, uses MongoDB for application data, and integrates with external services for file storage, payments, and AI recommendations.
+
+**Production API:** https://pixelmart-server-mnyp.onrender.com
+
+**Health Check:** https://pixelmart-server-mnyp.onrender.com/api/health
+
+## Core Capabilities
+
+### Authentication and Authorization
+- Authentication powered by Better Auth with MongoDB integration.
+- Role-aware access for buyers, sellers, and administrators.
+- Protected API operations based on authenticated identity and role.
+
+### Seller and Product Management
+- Seller application submission and administrative approval.
+- Product submission and seller product management.
+- Product moderation workflows, including approval and rejection.
+- Supabase Storage integration for digital product file uploads.
+
+### Marketplace and Recommendations
+- Public product listing and product detail APIs.
+- Server-managed product information and listing data.
+- AI-powered recommendations through OpenRouter integration.
+
+### Cart and Orders
+- Server-side order creation and validation.
+- Order item and price information validated by the backend.
+- Idempotency safeguards for order creation.
+- Pending-payment order lifecycle and expiration handling.
+- Buyer order history and order detail operations.
+
+### Payments and Reconciliation
+- SSLCommerz payment gateway integration.
+- Sandbox-mode payment configuration for development and testing.
+- Payment validation and IPN processing.
+- Administrative payment review and reconciliation workflows.
+- Refund workflow support and audit records.
+
+### Product Reviews
+- Public access to published reviews for approved products.
+- Verified-purchase review eligibility based on paid and completed orders.
+- One review per eligible buyer for a product.
+- Review creation, editing, and deletion by the review owner.
+- Seller access to reviews on their own products.
+- Administrative review moderation, including publish and hide actions.
+- Product rating and review-count recalculation.
+
+### Digital Downloads
+- Protected download access for eligible buyers.
+- Server-side checks before granting access to digital product files.
 
 ## Technology Stack
 
-- Node.js
-- Express 5
-- TypeScript
-- MongoDB Node.js Driver
-- Better Auth
-- Zod
-- Supabase JavaScript client
-- SSLCommerz
+| Area | Technology |
+| --- | --- |
+| Runtime | Node.js |
+| Framework | Express 5 |
+| Language | TypeScript |
+| Database | MongoDB |
+| Authentication | Better Auth |
+| Validation | Zod |
+| File Storage | Supabase Storage |
+| Payment Gateway | SSLCommerz |
+| AI Recommendations | OpenRouter |
+| Deployment | Render |
 
-## Requirements
+## Architecture
 
-- Node.js 20.9 or newer.
-- npm.
-- MongoDB database, such as MongoDB Atlas.
-- Supabase project with a private Storage bucket.
-- SSLCommerz sandbox credentials for payment configuration.
-- OpenRouter API key is optional.
+```text
+PixelMart Client (Next.js)
+          |
+          | HTTPS / REST API
+          v
+PixelMart Server (Express / TypeScript)
+          |
+          +---- Better Auth
+          |
+          +---- MongoDB
+          |
+          +---- Supabase Storage
+          |
+          +---- SSLCommerz
+          |
+          +---- OpenRouter
+```
 
-## Local Development
+The server is responsible for enforcing authorization and validating critical business rules. Client-side visibility is not considered a security boundary: access to products, orders, payments, reviews, and downloads is checked by the API.
 
-### 1. Clone the repository
+## Getting Started
 
-~~~bash
+### Prerequisites
+
+- Node.js and npm
+- A MongoDB database
+- Better Auth configuration
+- Supabase project and storage configuration
+- SSLCommerz credentials for payment testing or production
+- OpenRouter API credentials for AI recommendations
+
+### 1. Clone the Repository
+
+```bash
 git clone https://github.com/shourovkumar/pixelmart-server.git
 cd pixelmart-server
-~~~
+```
 
-### 2. Install dependencies
+### 2. Install Dependencies
 
-~~~bash
+```bash
 npm install
-~~~
+```
 
-### 3. Create the environment file
+### 3. Configure Environment Variables
 
-~~~bash
-cp .env.example .env
-~~~
+Create a `.env` file in the project root and configure the values required by the server, including:
 
-Edit the root .env file. Do not put the server environment file inside src.
+- Server port and frontend origin
+- MongoDB connection and database configuration
+- Better Auth secret and base URL
+- Supabase project and storage credentials
+- SSLCommerz store credentials and operating mode
+- OpenRouter API credentials
 
-### 4. Configure environment variables
+Use sandbox credentials when testing payment flows. Keep all secrets in environment variables; never commit `.env` files or credentials to GitHub.
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| NODE_ENV | No | development, test, or production. Defaults to development. |
-| PORT | No | API port. Defaults to 5000. Hosting platforms may provide this automatically. |
-| CLIENT_URL | Yes | Exact frontend origin allowed by CORS and Better Auth. |
-| BETTER_AUTH_URL | Yes | Public base URL of this backend. Use http://localhost:5000 locally. |
-| BETTER_AUTH_SECRET | Yes | Random secret with at least 32 characters. |
-| MONGODB_URI | Yes | MongoDB connection string. |
-| MONGODB_DB_NAME | No | Database name. Defaults to pixelmart. |
-| SUPABASE_URL | Yes | Supabase project URL. |
-| SUPABASE_SECRET_KEY | Yes | Server-only Supabase secret key. Never expose it to the browser. |
-| SUPABASE_PRODUCT_BUCKET | Yes | Storage bucket name. Use pixelmart-products for this project. |
-| SSLCOMMERZ_STORE_ID | Yes | SSLCommerz sandbox or live store ID. |
-| SSLCOMMERZ_STORE_PASSWORD | Yes | SSLCommerz sandbox or live store password. |
-| SSLCOMMERZ_MODE | No | sandbox or live. Defaults to sandbox. |
-| SSLCOMMERZ_CALLBACK_BASE_URL | No | Public backend URL used to build gateway callbacks. Falls back to BETTER_AUTH_URL. |
-| OPENROUTER_API_KEY | No | Enables OpenRouter AI recommendations. Database-based recommendations remain available without it. |
+### 4. Start the Development Server
 
-The application validates required environment variables during startup. Replace all example credentials before using external integrations.
-
-### 5. Configure MongoDB
-
-Create a MongoDB database and provide its connection string in MONGODB_URI.
-
-For MongoDB Atlas:
-- Create a database user.
-- Configure Network Access for the backend host.
-- Use the correct database name in MONGODB_DB_NAME.
-- URL-encode special characters in the database username or password when required.
-
-### 6. Configure Supabase Storage
-
-1. Create or select the Supabase project.
-2. Create a private Storage bucket named pixelmart-products.
-3. Set SUPABASE_URL to the project URL.
-4. Set SUPABASE_SECRET_KEY to the server-side secret key.
-5. Set SUPABASE_PRODUCT_BUCKET=pixelmart-products.
-
-The secret key belongs only in the backend environment. Never commit it or expose it through a NEXT_PUBLIC_ variable.
-
-### 7. Configure SSLCommerz
-
-Use sandbox store credentials while testing.
-
-Set:
-- SSLCOMMERZ_STORE_ID
-- SSLCOMMERZ_STORE_PASSWORD
-- SSLCOMMERZ_MODE=sandbox
-
-For gateway callbacks and IPN testing, the backend must be reachable through a public HTTPS URL. When using a tunnel or deployed backend, configure SSLCOMMERZ_CALLBACK_BASE_URL with that public backend URL.
-
-Do not switch to live mode until the live merchant credentials, callback URLs, and payment workflows have been verified.
-
-### 8. Start the API
-
-~~~bash
+```bash
 npm run dev
-~~~
+```
 
-The API runs on http://localhost:5000 by default.
+The API starts on the port configured in the environment. With the usual local PixelMart setup, the client connects to http://localhost:5000.
 
-Check the health endpoint:
+### 5. Build for Production
 
-~~~bash
+```bash
+npm run build
+```
+
+## Health Check
+
+Once the server is running, check the health endpoint:
+
+```bash
 curl http://localhost:5000/api/health
-~~~
+```
 
-## Available Scripts
-
-| Command | Description |
-| --- | --- |
-| npm run dev | Start the development server with file watching. |
-| npm run typecheck | Run TypeScript checks without emitting files. |
-| npm run build | Compile the server into the dist directory. |
-| npm start | Run the compiled production server. |
-
-## API Route Groups
-
-| Base path | Purpose |
-| --- | --- |
-| /api/health | Health check. |
-| /api/auth | Better Auth authentication endpoints. |
-| /api/users | User profile and account endpoints. |
-| /api/products | Public and seller product endpoints. |
-| /api/admin/products | Admin product moderation. |
-| /api/cart | Buyer shopping cart. |
-| /api/orders | Buyer order creation, history, details, and downloads. |
-| /api/payments | Payment sessions, callbacks, and IPN. |
-| /api/admin/payments | Admin payment reviews and reconciliation. |
-| /api/dashboard | Seller dashboard and sales analytics. |
-| /api/admin/dashboard | Admin marketplace analytics. |
-| /api/admin/management | Admin user and order management. |
-| /api/recommendations | Product recommendations. |
-| /api/seller-applications | Seller application operations. |
-| /api/admin/seller-applications | Admin seller application review. |
-
-Protected endpoints enforce authentication and the required role or resource ownership. The frontend must not be treated as an authorization boundary.
-
-## Production Deployment — Render Example
-
-The API can be deployed as a Node.js web service.
-
-1. Create a new Web Service using the pixelmart-server GitHub repository.
-2. Set the root directory to the repository root.
-3. Use the following build command:
-
-~~~bash
-npm install && npm run build
-~~~
-
-4. Use the following start command:
-
-~~~bash
-npm start
-~~~
-
-5. Configure the health check path as:
-
-~~~text
-/api/health
-~~~
-
-6. Add the server environment variables in the hosting dashboard.
-
-For production:
-- NODE_ENV=production
-- CLIENT_URL must be the exact deployed frontend origin.
-- BETTER_AUTH_URL must be the public backend HTTPS URL.
-- BETTER_AUTH_SECRET must be a strong random secret of at least 32 characters.
-- MONGODB_URI must point to the production database.
-- Configure the correct Supabase project and private bucket.
-- Use the intended SSLCommerz credentials and mode.
-- Set SSLCOMMERZ_CALLBACK_BASE_URL to the public backend URL when required.
-- Do not hardcode PORT if the hosting platform provides it.
-
-The frontend must set NEXT_PUBLIC_API_URL to the deployed backend base URL. Do not append /api to that value.
-
-## Security Checklist
-
-- Never commit .env files or real credentials.
-- Use a strong, unique BETTER_AUTH_SECRET.
-- Keep Supabase secret keys on the server only.
-- Keep SSLCommerz store passwords on the server only.
-- Restrict MongoDB network access to trusted hosts where possible.
-- Use HTTPS for production.
-- Set CLIENT_URL to the exact trusted frontend origin.
-- Keep SSLCommerz in sandbox mode until live payment readiness has been verified.
-- Review server logs and payment reconciliation records before manually resolving payment issues.
+Production health endpoint: https://pixelmart-server-mnyp.onrender.com/api/health
 
 ## Related Repository
 
-Frontend:
-https://github.com/shourovkumar/pixelmart-client
+The frontend client is maintained separately:
 
-## License
+- **Client:** https://github.com/shourovkumar/pixelmart-client
 
-This project is developed as a digital product marketplace assignment and portfolio project.
+## Deployment
+
+The API is deployed on Render:
+
+- **Production API:** https://pixelmart-server-mnyp.onrender.com
+
+Configure the production database, authentication, storage, payment, AI, and allowed-client-origin environment variables in the Render service settings. Use production payment credentials and provider-approved configuration before enabling live transactions.
+
+## Security and Operational Notes
+
+- Never commit database URLs, authentication secrets, storage keys, or payment credentials.
+- Enforce authorization and ownership checks on the server for every protected operation.
+- Validate incoming request data before processing it.
+- Verify payment notifications and gateway responses before changing an order's paid or fulfilled state.
+- Grant digital download access only after the backend confirms eligibility.
+- Keep audit records for sensitive administrative and payment-review actions.
+
+## Developer
+
+**Shourov Kumar**
+
+GitHub: https://github.com/shourovkumar
+
+Portfolio: https://shourovkumar.com
+
+---
+
+<p align="center">Built as the backend of the PixelMart digital marketplace.</p>
