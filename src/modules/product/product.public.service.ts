@@ -129,6 +129,10 @@ export async function listPublicProducts(
     filter.category = input.category;
   }
 
+  if (input.sellerId) {
+    filter.sellerId = input.sellerId;
+  }
+
   if (input.fileType) {
     filter.fileType = input.fileType;
   }
@@ -284,6 +288,7 @@ export async function listPublicProducts(
 
     filters: {
       search: input.search ?? null,
+      sellerId: input.sellerId ?? null,
       category: input.category ?? null,
       fileType: input.fileType ?? null,
       minPrice: input.minPrice ?? null,

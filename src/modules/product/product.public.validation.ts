@@ -16,6 +16,13 @@ export const listPublicProductsSchema = z
   .object({
     search: z.string().trim().max(100).optional(),
 
+    sellerId: z
+      .string()
+      .trim()
+      .regex(/^[a-f\d]{24}$/i, 'Invalid seller identifier.')
+      .transform((value) => value.toLowerCase())
+      .optional(),
+
     category: z.enum(PRODUCT_CATEGORIES).optional(),
 
     fileType: z.enum(ALLOWED_PRODUCT_FILE_EXTENSIONS).optional(),

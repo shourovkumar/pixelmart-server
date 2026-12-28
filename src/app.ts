@@ -27,6 +27,7 @@ import sellerApplicationRouter from './modules/seller-application/seller-applica
 
 import userRouter from './modules/user/user.routes.js';
 import reviewRouter from './modules/review/review.routes.js';
+import showcaseRouter from './modules/showcase/showcase.routes.js';
 
 import healthRouter from './routes/health.routes.js';
 
@@ -98,6 +99,7 @@ app.use('/api/seller-applications', sellerApplicationRouter);
 
 // Admin Seller Application APIs.
 app.use('/api/admin/seller-applications', sellerApplicationAdminRouter);
+app.use('/api/showcase', showcaseRouter);
 app.use('/api/reviews', reviewRouter);
 
 // Not Found Handler.
