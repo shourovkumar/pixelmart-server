@@ -16,6 +16,10 @@ import {
 } from './modules/payment/payment.indexes.js';
 
 import {
+  ensureBuyerDownloadIndexes,
+} from './modules/order/order.download.indexes.js';
+
+import {
   startOrderExpirationScheduler,
   stopOrderExpirationScheduler,
 } from './modules/order/order.scheduler.js';
@@ -30,6 +34,9 @@ async function startServer(): Promise<void> {
 
     // Initialize Payment indexes before accepting Payment requests.
     await ensurePaymentIndexes();
+
+    // Initialize Buyer Download Event indexes before accepting requests.
+    await ensureBuyerDownloadIndexes();
 
     // Start automatic expiration after MongoDB is ready.
     await startOrderExpirationScheduler();

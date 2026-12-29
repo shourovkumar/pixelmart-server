@@ -3,8 +3,10 @@ import { ObjectId, type Document } from 'mongodb';
 import { database } from '../../database/mongodb.js';
 
 import type { OrderDocument } from '../order/order.types.js';
+import type { ProductDocument } from '../product/product.types.js';
 
 const orders = database.collection<OrderDocument>('orders');
+const products = database.collection<ProductDocument>('products');
 
 export class SellerDashboardServiceError extends Error {
   constructor(
@@ -22,6 +24,16 @@ interface SellerSummaryRow extends Document {
   netEarnings?: number;
   totalOrders?: number;
   itemsSold?: number;
+}
+
+interface SellerProductStatsRow extends Document {
+  totalProducts?: number;
+  pendingProducts?: number;
+  approvedProducts?: number;
+  rejectedProducts?: number;
+  archivedProducts?: number;
+  totalReviews?: number;
+  averageRating?: number;
 }
 
 interface SellerMonthlyRow extends Document {
@@ -287,7 +299,95 @@ export async function getSellerDashboardOverview(sellerId: string) {
     .aggregate<SellerBestProductRow>(bestProductsPipeline)
     .toArray();
 
+  const productSummaryRows = await products
+    .aggregate<SellerProductStatsRow>([
+      {
+        $match: {
+          sellerId: normalizedSellerId,
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalProducts: {
+            $sum: 1,
+          },
+          pendingProducts: {
+            $sum: {
+              $cond: [{ $eq: ['$status', 'pending'] }, 1, 0],
+            },
+          },
+          approvedProducts: {
+            $sum: {
+              $cond: [{ $eq: ['$status', 'approved'] }, 1, 0],
+            },
+          },
+          rejectedProducts: {
+            $sum: {
+              $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0],
+            },
+          },
+          archivedProducts: {
+            $sum: {
+              $cond: [{ $eq: ['$status', 'archived'] }, 1, 0],
+            },
+          },
+          totalReviews: {
+            $sum: {
+              $ifNull: ['$reviewCount', 0],
+            },
+          },
+          ratingPoints: {
+            $sum: {
+              $multiply: [
+                { $ifNull: ['$averageRating', 0] },
+                { $ifNull: ['$reviewCount', 0] },
+              ],
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          totalProducts: 1,
+          pendingProducts: 1,
+          approvedProducts: 1,
+          rejectedProducts: 1,
+          archivedProducts: 1,
+          totalReviews: 1,
+          averageRating: {
+            $cond: [
+              { $gt: ['$totalReviews', 0] },
+              { $divide: ['$ratingPoints', '$totalReviews'] },
+              0,
+            ],
+          },
+        },
+      },
+    ])
+    .toArray();
+
+  const productSummary = productSummaryRows[0] ?? {
+    totalProducts: 0,
+    pendingProducts: 0,
+    approvedProducts: 0,
+    rejectedProducts: 0,
+    archivedProducts: 0,
+    totalReviews: 0,
+    averageRating: 0,
+  };
+
   return {
+    productStats: {
+      totalProducts: productSummary.totalProducts ?? 0,
+      pendingProducts: productSummary.pendingProducts ?? 0,
+      approvedProducts: productSummary.approvedProducts ?? 0,
+      rejectedProducts: productSummary.rejectedProducts ?? 0,
+      archivedProducts: productSummary.archivedProducts ?? 0,
+      totalReviews: productSummary.totalReviews ?? 0,
+      averageRating: productSummary.averageRating ?? 0,
+    },
     summary: {
       grossSales: summary.grossSales ?? 0,
       platformCommission: summary.platformCommission ?? 0,

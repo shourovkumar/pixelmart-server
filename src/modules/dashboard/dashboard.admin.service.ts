@@ -24,6 +24,16 @@ interface MonthlyRevenueRow extends Document {
   paidOrders: number;
 }
 
+interface MonthlyRegistrationRow extends Document {
+  month: string;
+  registrations: number;
+}
+
+interface CategoryDistributionRow extends Document {
+  category: string;
+  productCount: number;
+}
+
 interface BestProductRow extends Document {
   productId: string;
   productName: string;
@@ -62,6 +72,8 @@ export async function getAdminDashboardOverview() {
     completedOrders,
     revenueRows,
     monthlyRevenue,
+    monthlyRegistrations,
+    categoryDistribution,
     bestSellingProducts,
   ] = await Promise.all([
     users.countDocuments(),
@@ -146,6 +158,71 @@ export async function getAdminDashboardOverview() {
       },
       {
         $sort: { month: 1 },
+      },
+    ]).toArray(),
+
+    users.aggregate<MonthlyRegistrationRow>([
+      {
+        $match: {
+          createdAt: {
+            $gte: firstMonth,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            $dateToString: {
+              format: '%Y-%m',
+              date: '$createdAt',
+              timezone: 'UTC',
+            },
+          },
+          registrations: {
+            $sum: 1,
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          month: '$_id',
+          registrations: 1,
+        },
+      },
+      {
+        $sort: {
+          month: 1,
+        },
+      },
+    ]).toArray(),
+
+    products.aggregate<CategoryDistributionRow>([
+      {
+        $match: {
+          status: 'approved',
+        },
+      },
+      {
+        $group: {
+          _id: '$category',
+          productCount: {
+            $sum: 1,
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          category: '$_id',
+          productCount: 1,
+        },
+      },
+      {
+        $sort: {
+          productCount: -1,
+          category: 1,
+        },
       },
     ]).toArray(),
 
@@ -237,6 +314,8 @@ export async function getAdminDashboardOverview() {
       currency: 'USD',
     },
     monthlyRevenue,
+    monthlyRegistrations,
+    categoryDistribution,
     bestSellingProducts,
     monthlyPeriod: {
       from: firstMonth,

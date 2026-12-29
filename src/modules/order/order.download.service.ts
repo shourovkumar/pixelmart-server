@@ -5,8 +5,14 @@ import { supabaseAdmin } from '../../config/supabase.js';
 import { database } from '../../database/mongodb.js';
 
 import type { OrderDocument } from './order.types.js';
+import type { BuyerDownloadEventDocument } from './order.download.types.js';
 
 const orders = database.collection<OrderDocument>('orders');
+
+const downloadEvents =
+  database.collection<BuyerDownloadEventDocument>(
+    'buyer_download_events',
+  );
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 
@@ -193,6 +199,27 @@ export async function createBuyerOrderProductDownloadLink(
     throw new BuyerOrderDownloadServiceError(
       502,
       'Unable to generate the private Product download link.',
+    );
+  }
+
+  // Record the successful issuance of a private download link.
+  // This event does not claim that the browser completed the file transfer.
+  // Do not expose the signed URL if the activity cannot be recorded.
+  try {
+    await downloadEvents.insertOne({
+      buyerId,
+      orderId: orderObjectId.toHexString(),
+      productId: productObjectId.toHexString(),
+      orderNumber: order.orderNumber,
+      productName: purchasedItem.productName,
+      fileName: safeFilename,
+      sizeBytes: file.sizeBytes,
+      createdAt: new Date(),
+    });
+  } catch {
+    throw new BuyerOrderDownloadServiceError(
+      503,
+      'Unable to record download activity. Please try again.',
     );
   }
 
