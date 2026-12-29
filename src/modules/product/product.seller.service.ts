@@ -1,18 +1,32 @@
-import type { Filter } from 'mongodb';
+import type { Document, Filter } from 'mongodb';
 
 import { database } from '../../database/mongodb.js';
 
+import type { OrderDocument } from '../order/order.types.js';
 import type { ProductDocument } from './product.types.js';
 
 import type { ListSellerProductsInput } from './product.seller.validation.js';
+
+const products =
+  database.collection<ProductDocument>('products');
+
+const orders =
+  database.collection<OrderDocument>('orders');
+
+interface SellerProductSalesRow extends Document {
+  _id: string;
+  totalSales: number;
+}
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function serializeSellerProduct(product: ProductDocument & {
-  _id: NonNullable<ProductDocument['_id']>;
-}) {
+function serializeSellerProduct(
+  product: ProductDocument & {
+    _id: NonNullable<ProductDocument['_id']>;
+  },
+) {
   return {
     id: product._id.toString(),
 
@@ -23,7 +37,9 @@ function serializeSellerProduct(product: ProductDocument & {
     thumbnailUrl: product.thumbnailUrl,
     previewImages: product.previewImages ?? [],
     tags: product.tags ?? [],
+
     totalSales: product.totalSales ?? 0,
+
     averageRating: product.averageRating ?? 0,
     reviewCount: product.reviewCount ?? 0,
 
@@ -47,6 +63,66 @@ function serializeSellerProduct(product: ProductDocument & {
 }
 
 /**
+ * Calculates product sales from verified paid Order records.
+ *
+ * Product status does not affect historical sales.
+ * Archived products retain their original sales history.
+ *
+ * The count is derived from Orders instead of relying on
+ * the denormalized Product.totalSales field.
+ */
+async function getSellerProductSales(
+  sellerId: string,
+  productIds: string[],
+): Promise<Map<string, number>> {
+  if (productIds.length === 0) {
+    return new Map();
+  }
+
+  const salesRows = await orders
+    .aggregate<SellerProductSalesRow>([
+      {
+        $match: {
+          paymentStatus: 'paid',
+          'items.seller.sellerId': sellerId,
+          'items.productId': {
+            $in: productIds,
+          },
+        },
+      },
+      {
+        $unwind: '$items',
+      },
+      {
+        $match: {
+          'items.seller.sellerId': sellerId,
+          'items.productId': {
+            $in: productIds,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: '$items.productId',
+          totalSales: {
+            $sum: {
+              $ifNull: ['$items.quantity', 1],
+            },
+          },
+        },
+      },
+    ])
+    .toArray();
+
+  return new Map(
+    salesRows.map((row) => [
+      row._id,
+      row.totalSales,
+    ]),
+  );
+}
+
+/**
  * Returns only the products owned by the authenticated Seller.
  * The sellerId must come from the verified Better Auth session.
  */
@@ -54,9 +130,6 @@ export async function listSellerProducts(
   sellerId: string,
   input: ListSellerProductsInput,
 ) {
-  const products =
-    database.collection<ProductDocument>('products');
-
   const filter: Filter<ProductDocument> = {
     sellerId,
   };
@@ -66,11 +139,15 @@ export async function listSellerProducts(
   }
 
   if (input.category) {
-    filter.category = input.category as ProductDocument['category'];
+    filter.category =
+      input.category as ProductDocument['category'];
   }
 
   if (input.search) {
-    const searchRegex = new RegExp(escapeRegex(input.search), 'i');
+    const searchRegex = new RegExp(
+      escapeRegex(input.search),
+      'i',
+    );
 
     filter.$or = [
       { name: searchRegex },
@@ -86,20 +163,43 @@ export async function listSellerProducts(
 
     products
       .find(filter)
-      .sort({ createdAt: -1, _id: -1 })
+      .sort({
+        createdAt: -1,
+        _id: -1,
+      })
       .skip(skip)
       .limit(input.limit)
       .toArray(),
   ]);
 
+  const productIds = documents
+    .map((product) => product._id?.toString())
+    .filter(
+      (productId): productId is string =>
+        Boolean(productId),
+    );
+
+  const salesByProductId = await getSellerProductSales(
+    sellerId,
+    productIds,
+  );
+
   return {
-    products: documents.map((product) =>
-      serializeSellerProduct(
-        product as ProductDocument & {
-          _id: NonNullable<ProductDocument['_id']>;
-        },
-      ),
-    ),
+    products: documents.map((product) => {
+      const productId = product._id?.toString() ?? '';
+
+      const productWithActualSales = {
+        ...product,
+        totalSales:
+          salesByProductId.get(productId) ?? 0,
+      } as ProductDocument & {
+        _id: NonNullable<ProductDocument['_id']>;
+      };
+
+      return serializeSellerProduct(
+        productWithActualSales,
+      );
+    }),
 
     pagination: {
       total,
