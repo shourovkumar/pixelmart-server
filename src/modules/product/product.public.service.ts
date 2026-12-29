@@ -2,6 +2,7 @@ import { ObjectId, type Document, type Filter } from 'mongodb';
 
 import { database } from '../../database/mongodb.js';
 
+import type { OrderDocument } from '../order/order.types.js';
 import type { ProductDocument } from './product.types.js';
 
 import { ALLOWED_PRODUCT_FILE_EXTENSIONS } from './product.constants.js';
@@ -15,6 +16,11 @@ type StoredPublicProduct = ProductDocument & {
   _id: ObjectId;
 };
 
+interface ProductPaidSalesRow extends Document {
+  _id: string;
+  totalSales: number;
+}
+
 export class PublicProductServiceError extends Error {
   constructor(
     public readonly statusCode: number,
@@ -25,14 +31,81 @@ export class PublicProductServiceError extends Error {
   }
 }
 
+const products =
+  database.collection<ProductDocument>('products');
+
+const orders =
+  database.collection<OrderDocument>('orders');
+
 // Escape special regex characters to keep search input safe.
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Calculates sales from successfully paid Orders.
+ * Refunded Orders are excluded because their paymentStatus
+ * is no longer paid.
+ *
+ * Sales are calculated from immutable Order item snapshots,
+ * not the denormalized Product.totalSales field.
+ */
+async function getPaidSalesByProductIds(
+  productIds: string[],
+): Promise<Map<string, number>> {
+  const uniqueProductIds = Array.from(new Set(productIds));
+
+  if (uniqueProductIds.length === 0) {
+    return new Map();
+  }
+
+  const salesRows = await orders
+    .aggregate<ProductPaidSalesRow>([
+      {
+        $match: {
+          paymentStatus: 'paid',
+          'items.productId': {
+            $in: uniqueProductIds,
+          },
+        },
+      },
+      {
+        $unwind: '$items',
+      },
+      {
+        $match: {
+          'items.productId': {
+            $in: uniqueProductIds,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: '$items.productId',
+          totalSales: {
+            $sum: {
+              $ifNull: ['$items.quantity', 1],
+            },
+          },
+        },
+      },
+    ])
+    .toArray();
+
+  return new Map(
+    salesRows.map((row) => [
+      row._id,
+      row.totalSales,
+    ]),
+  );
+}
+
 // Only expose fields needed by public marketplace visitors.
 // Never expose private storage keys or internal seller IDs.
-function serializePublicProduct(product: StoredPublicProduct) {
+function serializePublicProduct(
+  product: StoredPublicProduct,
+  totalSales: number,
+) {
   return {
     id: product._id.toString(),
 
@@ -56,7 +129,7 @@ function serializePublicProduct(product: StoredPublicProduct) {
       name: product.sellerName,
     },
 
-    totalSales: product.totalSales,
+    totalSales,
 
     averageRating: product.averageRating,
 
@@ -71,6 +144,7 @@ function serializePublicProduct(product: StoredPublicProduct) {
 // Serialize complete public details without exposing private file information.
 function serializePublicProductDetails(
   product: StoredPublicProduct,
+  totalSales: number,
 ) {
   return {
     id: product._id.toString(),
@@ -101,7 +175,7 @@ function serializePublicProductDetails(
       name: product.sellerName,
     },
 
-    totalSales: product.totalSales,
+    totalSales,
 
     averageRating: product.averageRating,
 
@@ -118,9 +192,6 @@ function serializePublicProductDetails(
 export async function listPublicProducts(
   input: ListPublicProductsInput,
 ) {
-  const products =
-    database.collection<ProductDocument>('products');
-
   const filter: Filter<ProductDocument> = {
     status: 'approved',
   };
@@ -169,19 +240,12 @@ export async function listPublicProducts(
   }
 
   const sortOptions: Record<
-    PublicProductSort,
+    Exclude<PublicProductSort, 'popular'>,
     Record<string, 1 | -1>
   > = {
     newest: {
       createdAt: -1,
       _id: -1,
-    },
-
-    popular: {
-      totalSales: -1,
-      averageRating: -1,
-      reviewCount: -1,
-      createdAt: -1,
     },
 
     'price-low': {
@@ -210,7 +274,10 @@ export async function listPublicProducts(
     },
   ];
 
-  if (input.minPrice !== undefined || input.maxPrice !== undefined) {
+  if (
+    input.minPrice !== undefined ||
+    input.maxPrice !== undefined
+  ) {
     const priceCondition: Record<string, number> = {};
 
     if (input.minPrice !== undefined) {
@@ -228,8 +295,107 @@ export async function listPublicProducts(
     });
   }
 
-  const [documents, countRows, storedFileTypes] = await Promise.all([
-    products
+  let documentsPromise: Promise<StoredPublicProduct[]>;
+
+  if (input.sort === 'popular') {
+    // IMPORTANT:
+    // Paid sales are calculated BEFORE sorting and pagination.
+    // This ensures Popular sorting ranks the entire filtered
+    // marketplace, not just products on the current page.
+    const popularPipeline: Document[] = [
+      ...listingPipeline,
+      {
+        $addFields: {
+          listingProductId: {
+            $toString: '$_id',
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: 'orders',
+          localField: 'listingProductId',
+          foreignField: 'items.productId',
+          let: {
+            listingProductId: '$listingProductId',
+          },
+          pipeline: [
+            {
+              $match: {
+                paymentStatus: 'paid',
+              },
+            },
+            {
+              $unwind: '$items',
+            },
+            {
+              $match: {
+                $expr: {
+                  $eq: [
+                    '$items.productId',
+                    '$$listingProductId',
+                  ],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                totalSales: {
+                  $sum: {
+                    $ifNull: ['$items.quantity', 1],
+                  },
+                },
+              },
+            },
+          ],
+          as: 'paidSales',
+        },
+      },
+      {
+        $addFields: {
+          totalSales: {
+            $ifNull: [
+              {
+                $arrayElemAt: [
+                  '$paidSales.totalSales',
+                  0,
+                ],
+              },
+              0,
+            ],
+          },
+        },
+      },
+      {
+        $sort: {
+          totalSales: -1,
+          averageRating: -1,
+          reviewCount: -1,
+          createdAt: -1,
+          _id: -1,
+        },
+      },
+      {
+        $skip: skip,
+      },
+      {
+        $limit: input.limit,
+      },
+      {
+        $project: {
+          effectivePrice: 0,
+          listingProductId: 0,
+          paidSales: 0,
+        },
+      },
+    ];
+
+    documentsPromise = products
+      .aggregate<StoredPublicProduct>(popularPipeline)
+      .toArray();
+  } else {
+    documentsPromise = products
       .aggregate<StoredPublicProduct>([
         ...listingPipeline,
         {
@@ -247,37 +413,69 @@ export async function listPublicProducts(
           },
         },
       ])
-      .toArray(),
+      .toArray();
+  }
 
-    products
-      .aggregate<{ total: number }>([
-        ...listingPipeline,
-        {
-          $count: 'total',
-        },
-      ])
-      .toArray(),
+  const [documents, countRows, storedFileTypes] =
+    await Promise.all([
+      documentsPromise,
 
-    products.distinct('fileType', {
-      status: 'approved',
-    }),
-  ]);
+      products
+        .aggregate<{ total: number }>([
+          ...listingPipeline,
+          {
+            $count: 'total',
+          },
+        ])
+        .toArray(),
+
+      products.distinct('fileType', {
+        status: 'approved',
+      }),
+    ]);
 
   const total = countRows[0]?.total ?? 0;
 
-  const allowedExtensions = ALLOWED_PRODUCT_FILE_EXTENSIONS as readonly string[];
+  // Popular results already contain paid Order counts.
+  // Other sorting modes calculate counts only for the products
+  // returned on the current page, avoiding an expensive lookup
+  // against every marketplace product.
+  const salesByProductId =
+    input.sort === 'popular'
+      ? new Map(
+          documents.map((product) => [
+            product._id.toString(),
+            product.totalSales ?? 0,
+          ]),
+        )
+      : await getPaidSalesByProductIds(
+          documents.map((product) => product._id.toString()),
+        );
+
+  const allowedExtensions =
+    ALLOWED_PRODUCT_FILE_EXTENSIONS as readonly string[];
 
   const availableFileTypes = Array.from(
     new Set(
       storedFileTypes
-        .filter((value): value is string => typeof value === 'string')
-        .map(value => value.toLowerCase())
-        .filter(value => allowedExtensions.includes(value)),
+        .filter(
+          (value): value is string =>
+            typeof value === 'string',
+        )
+        .map((value) => value.toLowerCase())
+        .filter((value) =>
+          allowedExtensions.includes(value),
+        ),
     ),
   ).sort();
 
   return {
-    products: documents.map(serializePublicProduct),
+    products: documents.map((product) =>
+      serializePublicProduct(
+        product,
+        salesByProductId.get(product._id.toString()) ?? 0,
+      ),
+    ),
 
     pagination: {
       total,
@@ -309,10 +507,6 @@ export async function getPublicProduct(productId: string) {
     );
   }
 
-  const products =
-    database.collection<ProductDocument>('products');
-
-  // IMPORTANT:
   // Status is enforced by the server.
   // Pending, rejected and archived products are never public.
   const product = await products.findOne({
@@ -327,7 +521,12 @@ export async function getPublicProduct(productId: string) {
     );
   }
 
+  const salesByProductId = await getPaidSalesByProductIds([
+    product._id!.toString(),
+  ]);
+
   return serializePublicProductDetails(
     product as StoredPublicProduct,
+    salesByProductId.get(product._id!.toString()) ?? 0,
   );
 }

@@ -79,6 +79,17 @@ export async function ensureOrderIndexes(): Promise<void> {
     },
   );
 
+  // Paid Product Sales and Public Marketplace Popular Sorting.
+  await orders.createIndex(
+    {
+      paymentStatus: 1,
+      'items.productId': 1,
+    },
+    {
+      name: 'paid_product_sales',
+    },
+  );
+
   // Admin Order Management.
   await orders.createIndex(
     {
