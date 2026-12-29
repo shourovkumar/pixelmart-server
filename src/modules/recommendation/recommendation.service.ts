@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb';
+import { ObjectId, type Document } from 'mongodb';
 import { z } from 'zod';
 
 import { env } from '../../config/env.js';
@@ -26,7 +26,7 @@ type RecommendationCandidate = Pick<
   | 'createdAt'
 > & {
   _id: ObjectId;
-};
+} & Document;
 
 const aiResponseSchema = z.object({
   recommendations: z
@@ -118,37 +118,103 @@ async function getApprovedCandidates(): Promise<
   const products =
     database.collection<ProductDocument>('products');
 
+  // Rank approved Products using verified Paid Order quantities.
+  // Compute sales before limiting to the top 30 candidates.
   return products
-    .find({
-      status: 'approved',
-    })
-    .project<RecommendationCandidate>({
-      _id: 1,
-
-      name: 1,
-      category: 1,
-      shortDescription: 1,
-      thumbnailUrl: 1,
-
-      regularPrice: 1,
-      discountPrice: 1,
-
-      tags: 1,
-      sellerName: 1,
-
-      totalSales: 1,
-      averageRating: 1,
-      reviewCount: 1,
-
-      createdAt: 1,
-    })
-    .sort({
-      totalSales: -1,
-      averageRating: -1,
-      reviewCount: -1,
-      createdAt: -1,
-    })
-    .limit(MAX_CANDIDATES)
+    .aggregate<RecommendationCandidate>([
+      {
+        $match: {
+          status: 'approved',
+        },
+      },
+      {
+        $addFields: {
+          productIdForSales: {
+            $toString: '$_id',
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: 'orders',
+          localField: 'productIdForSales',
+          foreignField: 'items.productId',
+          let: {
+            productIdForSales: '$productIdForSales',
+          },
+          pipeline: [
+            {
+              $match: {
+                paymentStatus: 'paid',
+              },
+            },
+            {
+              $unwind: '$items',
+            },
+            {
+              $match: {
+                $expr: {
+                  $eq: [
+                    '$items.productId',
+                    '$$productIdForSales',
+                  ],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                totalSales: {
+                  $sum: {
+                    $ifNull: ['$items.quantity', 1],
+                  },
+                },
+              },
+            },
+          ],
+          as: 'paidSales',
+        },
+      },
+      {
+        $addFields: {
+          totalSales: {
+            $ifNull: [
+              { $arrayElemAt: ['$paidSales.totalSales', 0] },
+              0,
+            ],
+          },
+        },
+      },
+      {
+        $sort: {
+          totalSales: -1,
+          averageRating: -1,
+          reviewCount: -1,
+          createdAt: -1,
+          _id: -1,
+        },
+      },
+      {
+        $limit: MAX_CANDIDATES,
+      },
+      {
+        $project: {
+          _id: 1,
+          name: 1,
+          category: 1,
+          shortDescription: 1,
+          thumbnailUrl: 1,
+          regularPrice: 1,
+          discountPrice: 1,
+          tags: 1,
+          sellerName: 1,
+          totalSales: 1,
+          averageRating: 1,
+          reviewCount: 1,
+          createdAt: 1,
+        },
+      },
+    ])
     .toArray();
 }
 

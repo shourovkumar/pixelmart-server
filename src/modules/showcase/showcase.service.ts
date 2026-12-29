@@ -61,6 +61,54 @@ function getPagination(total: number, page: number, limit: number) {
 }
 
 /**
+ * Looks up verified paid Order items for one Product.
+ * Refunded Orders are excluded by paymentStatus.
+ */
+function createPaidProductSalesLookup(): Document {
+  return {
+    $lookup: {
+      from: 'orders',
+      localField: 'productIdForSales',
+      foreignField: 'items.productId',
+      let: {
+        productIdForSales: '$productIdForSales',
+      },
+      pipeline: [
+        {
+          $match: {
+            paymentStatus: 'paid',
+          },
+        },
+        {
+          $unwind: '$items',
+        },
+        {
+          $match: {
+            $expr: {
+              $eq: [
+                '$items.productId',
+                '$$productIdForSales',
+              ],
+            },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            totalSales: {
+              $sum: {
+                $ifNull: ['$items.quantity', 1],
+              },
+            },
+          },
+        },
+      ],
+      as: 'paidSales',
+    },
+  };
+}
+
+/**
  * Public Creator Showcase.
  *
  * Only active Sellers with approved applications and at least
@@ -97,11 +145,29 @@ export async function listPublicCreators(input: ShowcaseListQuery) {
             },
           },
           {
+            $addFields: {
+              productIdForSales: {
+                $toString: '$_id',
+              },
+            },
+          },
+          createPaidProductSalesLookup(),
+          {
+            $addFields: {
+              verifiedTotalSales: {
+                $ifNull: [
+                  { $arrayElemAt: ['$paidSales.totalSales', 0] },
+                  0,
+                ],
+              },
+            },
+          },
+          {
             $group: {
               _id: null,
               productCount: { $sum: 1 },
               totalSales: {
-                $sum: { $ifNull: ['$totalSales', 0] },
+                $sum: '$verifiedTotalSales',
               },
               reviewCount: {
                 $sum: { $ifNull: ['$reviewCount', 0] },
@@ -236,11 +302,29 @@ export async function getPublicCreator(creatorId: string) {
         },
       },
       {
+        $addFields: {
+          productIdForSales: {
+            $toString: '$_id',
+          },
+        },
+      },
+      createPaidProductSalesLookup(),
+      {
+        $addFields: {
+          verifiedTotalSales: {
+            $ifNull: [
+              { $arrayElemAt: ['$paidSales.totalSales', 0] },
+              0,
+            ],
+          },
+        },
+      },
+      {
         $group: {
           _id: null,
           productCount: { $sum: 1 },
           totalSales: {
-            $sum: { $ifNull: ['$totalSales', 0] },
+            $sum: '$verifiedTotalSales',
           },
           reviewCount: {
             $sum: { $ifNull: ['$reviewCount', 0] },
